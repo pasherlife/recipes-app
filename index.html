@@ -61,20 +61,23 @@
     }
   </style>
 </head>
-<body class="min-h-screen pb-10">
+<body class="min-h-screen pb-16">
   <div class="max-w-2xl mx-auto px-4 pt-4">
     <!-- Header -->
-    <header class="flex items-center justify-between gap-3 mb-4">
-      <div>
-        <h1 class="text-xl font-bold tracking-tight">Книга рецептів</h1>
-        <p id="statusText" class="text-xs mt-0.5" style="color: var(--muted);">Завантаження з Google Таблиці...</p>
+    <header class="flex items-center justify-between gap-2 mb-4">
+      <div class="min-w-0">
+        <h1 class="text-xl font-bold tracking-tight truncate">Книга рецептів</h1>
+        <p id="statusText" class="text-xs mt-0.5 truncate" style="color: var(--muted);">Завантаження...</p>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="refreshBtn" type="button" title="Оновити рецепти" class="card-surface px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 active:scale-95 transition">
-          <span id="refreshIcon">↻</span>
-          <span>Оновити</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="addRecipeBtn" type="button" title="Додати рецепт" class="btn-accent px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1 active:scale-95 transition">
+          <span>＋</span>
+          <span>Додати</span>
         </button>
-        <button id="settingsBtn" type="button" title="Налаштування таблиці" class="card-surface px-2.5 py-2 rounded-xl text-xs font-medium active:scale-95 transition">
+        <button id="refreshBtn" type="button" title="Оновити рецепти" class="card-surface px-2.5 py-2 rounded-xl text-xs font-medium active:scale-95 transition">
+          <span id="refreshIcon" class="inline-block">↻</span>
+        </button>
+        <button id="settingsBtn" type="button" title="Налаштування Supabase" class="card-surface px-2.5 py-2 rounded-xl text-xs font-medium active:scale-95 transition">
           ⚙️
         </button>
       </div>
@@ -100,6 +103,9 @@
       <span id="countLabel">0 рецептів</span>
       <span id="favCountLabel"></span>
     </div>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[80] px-4 py-2.5 rounded-2xl text-xs font-semibold shadow-lg text-white bg-stone-900"></div>
 
     <!-- Recipes Grid -->
     <main id="recipesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></main>
@@ -179,25 +185,85 @@
     </div>
   </div>
 
+  <!-- Add Recipe Modal -->
+  <div id="addModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs">
+    <form id="addRecipeForm" class="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl" style="background-color: var(--bg); color: var(--text);">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-bold">Новий рецепт</h2>
+        <button id="closeAddBtn" type="button" class="card-surface w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <label class="block text-xs font-semibold mb-1">Назва страви *</label>
+      <input id="newTitle" type="text" required placeholder="Наприклад: Сирники в духовці" class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-3 outline-none" />
+
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Категорія</label>
+          <select id="newCategory" class="card-surface w-full rounded-xl px-3 py-2 text-sm outline-none">
+            <option value="Сніданок">Сніданок</option>
+            <option value="Основна страва">Основна страва</option>
+            <option value="Десерт">Десерт</option>
+            <option value="Випічка">Випічка</option>
+            <option value="Салат">Салат</option>
+            <option value="Суп">Суп</option>
+            <option value="Напій">Напій</option>
+            <option value="Інше">Інше</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Час (хв)</label>
+          <input id="newTime" type="number" min="1" placeholder="20" class="card-surface w-full rounded-xl px-3 py-2 text-sm outline-none" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mb-3">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Порції</label>
+          <input id="newServings" type="number" min="1" placeholder="2" class="card-surface w-full rounded-xl px-3 py-2 text-sm outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Теги (через кому)</label>
+          <input id="newTags" type="text" placeholder="швидко, духовка" class="card-surface w-full rounded-xl px-3 py-2 text-sm outline-none" />
+        </div>
+      </div>
+
+      <label class="block text-xs font-semibold mb-1">Інгредієнти (кожен із нового рядка) *</label>
+      <textarea id="newIngredients" rows="4" required placeholder="Яйця — 2 шт.&#10;Молоко — 200 мл" class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-3 outline-none"></textarea>
+
+      <label class="block text-xs font-semibold mb-1">Кроки приготування (кожен із нового рядка) *</label>
+      <textarea id="newSteps" rows="4" required placeholder="Змішати інгредієнти.&#10;Випікати 20 хв при 180 °C." class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-3 outline-none"></textarea>
+
+      <label class="block text-xs font-semibold mb-1">Посилання на фото (URL)</label>
+      <input id="newImage" type="url" placeholder="https://..." class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-3 outline-none" />
+
+      <label class="block text-xs font-semibold mb-1">Посилання на джерело (URL)</label>
+      <input id="newSource" type="url" placeholder="https://..." class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-3 outline-none" />
+
+      <label class="block text-xs font-semibold mb-1">Примітки</label>
+      <input id="newNotes" type="text" placeholder="Корисна порада..." class="card-surface w-full rounded-xl px-3 py-2 text-sm mb-4 outline-none" />
+
+      <button id="submitAddBtn" type="submit" class="btn-accent w-full py-3 rounded-2xl text-sm font-semibold active:scale-[0.99] transition">
+        Зберегти рецепт
+      </button>
+    </form>
+  </div>
+
   <!-- Settings Modal -->
   <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
     <div class="w-full max-w-md rounded-3xl p-5 shadow-2xl" style="background-color: var(--bg); color: var(--text);">
       <div class="flex items-center justify-between mb-3">
-        <h2 class="text-lg font-bold">Підключення Google Таблиці</h2>
+        <h2 class="text-lg font-bold">Підключення Supabase</h2>
         <button id="closeSettingsBtn" type="button" class="card-surface w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">✕</button>
       </div>
-      <p class="text-xs mb-3" style="color: var(--muted);">
-        Вставте ID вашої Google Таблиці (частина посилання між <code>/d/</code> та <code>/edit</code>). Таблиця має бути відкрита для перегляду всім, хто має посилання.
+      <p class="text-xs mb-3 leading-relaxed" style="color: var(--muted);">
+        У Supabase відкрийте <b>Project Settings → API</b> та скопіюйте <b>Project URL</b> і публічний ключ (<b>anon public</b> або <b>publishable</b>). Для роботи у всій групі краще також вписати їх прямо у код <code>index.html</code>.
       </p>
-      <label class="block text-xs font-semibold mb-1">ID таблиці</label>
-      <input id="sheetIdInput" type="text" class="card-surface w-full rounded-xl px-3 py-2 text-xs mb-3 outline-none" />
-      <label class="block text-xs font-semibold mb-1">Назва аркуша</label>
-      <input id="sheetNameInput" type="text" class="card-surface w-full rounded-xl px-3 py-2 text-xs mb-4 outline-none" />
-      <div class="flex gap-2 mb-3">
-        <button id="saveSettingsBtn" type="button" class="btn-accent flex-1 py-2.5 rounded-xl text-sm font-semibold">Зберегти та оновити</button>
-      </div>
-      <div id="restoreWrap" class="hidden pt-3 border-t" style="border-color: var(--border);">
-        <button id="restoreDeletedBtn" type="button" class="card-surface w-full py-2 rounded-xl text-xs font-semibold">Відновити приховані рецепти</button>
+      <label class="block text-xs font-semibold mb-1">Supabase URL</label>
+      <input id="supabaseUrlInput" type="url" placeholder="https://xxxx.supabase.co" class="card-surface w-full rounded-xl px-3 py-2 text-xs mb-3 outline-none" />
+      <label class="block text-xs font-semibold mb-1">Supabase Anon / Publishable Key</label>
+      <input id="supabaseKeyInput" type="text" placeholder="eyJhbGciOi..." class="card-surface w-full rounded-xl px-3 py-2 text-xs mb-4 outline-none" />
+      <div class="flex gap-2">
+        <button id="saveSettingsBtn" type="button" class="btn-accent flex-1 py-2.5 rounded-xl text-sm font-semibold">Зберегти та синхронізувати</button>
       </div>
     </div>
   </div>
@@ -206,8 +272,8 @@
   <div id="deleteConfirmModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
     <div class="w-full max-w-sm rounded-3xl p-5 shadow-2xl" style="background-color: var(--bg); color: var(--text);">
       <h3 class="text-base font-bold mb-1.5">Видалити рецепт?</h3>
-      <p class="text-xs mb-4 leading-relaxed" style="color: var(--muted);">
-        Рецепт «<span id="deleteTargetName" class="font-semibold"></span>» буде прибрано зі списку в додатку. Щоб видалити його з бази назавжди, приберіть рядок у Google Таблиці або напишіть боту.
+      <p id="deleteDesc" class="text-xs mb-4 leading-relaxed" style="color: var(--muted);">
+        Рецепт «<span id="deleteTargetName" class="font-semibold"></span>» буде видалено з бази Supabase для всіх учасників групи.
       </p>
       <div class="flex gap-2">
         <button id="cancelDeleteBtn" type="button" class="card-surface flex-1 py-2.5 rounded-xl text-xs font-semibold">Скасувати</button>
@@ -217,12 +283,15 @@
   </div>
 
   <script>
-    const DEFAULT_SHEET_ID = '1FnDMWK9f0SRgLuIB3of7YVcXcqaBmXAqfdPK1_VO79E';
-    const DEFAULT_SHEET_NAME = 'Рецепти';
+    // =========================================================================
+    // ВПИШІТЬ ВАШІ ДАНІ З SUPABASE СЮДИ, ЩОБ ДОДАТОК ПРАЦЮВАВ У ВСІЙ ГРУПІ:
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://wvemhzkhriulzklrvkvb.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_DHDxJ3K-nITOlZIfnR1UEA_yBJk9F7w';
 
     const FALLBACK_RECIPES = [
       {
-        id: '1',
+        id: 'demo-1',
         title: 'Шакшука з фетою та зеленню',
         category: 'Сніданок',
         tags: ['швидко', 'вегетаріанське', 'сковорідка'],
@@ -243,7 +312,7 @@
           'Наріжте цибулю та перець кубиками, обсмажте на оливковій олії 5–6 хвилин до м\'якості.',
           'Додайте подрібнений часник і спеції, прогрійте 30 секунд до аромату.',
           'Влийте помідори, розімніть їх лопаткою і тушкуйте 7–8 хвилин до загустіння соусу.',
-          'Зробіть у соусі 4 заглиблення, акуратно вбийте яйця, посоліть і готуйте під кришкою 4–5 хвилин.',
+          'Зробіть у соусі 4 заглиблення, акуратно вбийте яйця, посоліть і готуйте під кришкою 4–5 хвилин (білок має схопитися, а жовток залишитися рідким).',
           'Посипте кришеною фетою та свіжою зеленню. Подавайте з хрустким хлібом.'
         ],
         notes: 'Якщо соус занадто кислий, додайте дрібку цукру.',
@@ -252,7 +321,7 @@
         image: 'https://madamevorger.com/wp-content/uploads/2025/01/img_1788-e1738599623951.jpg'
       },
       {
-        id: '2',
+        id: 'demo-2',
         title: 'Паста з вершковим соусом, лимоном і пармезаном',
         category: 'Основна страва',
         tags: ['паста', 'швидко', '15 хвилин'],
@@ -271,7 +340,7 @@
           'Відваріть пасту у підсоленій воді до стану al dente, зберігши 100 мл води від варіння.',
           'На сковороді розтопіть вершкове масло, додайте роздавлений часник на 1 хвилину, потім приберіть його.',
           'Влийте вершки, додайте лимонну цедру і прогрійте 2 хвилини на слабкому вогні.',
-          'Перекладіть гарячу пасту в соус, додайте тертий пармезан, лимонний сік і трохи води з-під пасти, перемішайте до глянцевої емульсії.',
+          'Перекладіть гарячу пасту в соус, додайте тертий пармезан, лимонний сік і трохи води з-під пасти, інтенсивно перемішайте до глянцевої емульсії.',
           'Приправте свіжомеленим чорним перцем і подавайте одразу.'
         ],
         notes: 'Вода від пасти робить соус шовковистим і не дає йому розшаруватися.',
@@ -280,7 +349,7 @@
         image: 'https://img.tsn.ua/cached/921/tsn-dcf0ded845fb4249b37e656be0b1987a/thumbs/1200x630/7e/97/2ab5884a945bd37beffe7cbf3b72977e.jpeg'
       },
       {
-        id: '3',
+        id: 'demo-3',
         title: 'Банановий кекс з волоським горіхом',
         category: 'Випічка',
         tags: ['десерт', 'випічка', 'до кави'],
@@ -299,8 +368,8 @@
         ],
         steps: [
           'Розігрійте духовку до 180 °C і застеліть прямокутну форму пергаментом.',
-          'Розімніть банани виделкою в пюре, додайте яйця, розтоплене масло та цукор, перемішайте.',
-          'Всипте просіяне борошно з розпушувачем, корицею та сіллю, замісіть однорідне тісто.',
+          'Розімніть банани виделкою в пюре, додайте яйця, розтоплене тепле масло та цукор, перемішайте вінчиком.',
+          'Всипте просіяне борошно з розпушувачем, корицею та сіллю, обережно замісіть однорідне тісто.',
           'Додайте подрібнені волоські горіхи, перемішайте і викладіть у форму.',
           'Випікайте 40–45 хвилин до сухої дерев\'яної шпажки. Дайте охолонути 15 хвилин перед нарізанням.'
         ],
@@ -308,6 +377,99 @@
         source: 'https://example.com/banana-bread',
         added: '2026-12-08',
         image: 'https://portsiia.com.ua/media/recipes/banana-cake-editorial-v2.webp'
+      },
+      {
+        id: 'demo-4',
+        title: 'Солоні оладки на кефірі з ковбасою та зеленню',
+        category: 'Сніданок',
+        tags: ['швидко', 'сковорідка', 'на кефірі', 'несолодке'],
+        time: 0,
+        servings: 2,
+        ingredients: [
+          'Кефір теплий — 300 мл',
+          'Сіль — 0.5 ч. л.',
+          'Цукор — 1 ч. л.',
+          'Яйце — 1 шт.',
+          'Борошно — 200 г',
+          'Крохмаль — 50 г',
+          'Сода — 0.5 ч. л.',
+          'Ковбаса — 200 г',
+          'Зелень — 1 пучок',
+          'Олія — для обсмажування'
+        ],
+        steps: [
+          'У теплому кефірі розмішати сіль, цукор і яйце.',
+          'Просіяти борошно з крохмалем, додати до рідкої суміші та замісити густе тісто. Додати соду й перемішати.',
+          'Ковбасу нарізати дрібними шматочками, зелень подрібнити та вмішати в тісто.',
+          'На сковороді розігріти олію, викладати тісто невеликими порціями й обсмажувати приблизно по 2 хвилини з кожного боку до золотистої скоринки.'
+        ],
+        notes: 'Точний загальний час і кількість порцій в оригіналі не вказані (смажиться по ~2 хв з кожного боку).',
+        source: 'https://smak.novyny.live/ne-pirizhki-i-ne-oladki-retsept-no-1-na-snidanok-351284.html/amp',
+        added: '2026-12-08',
+        image: 'https://ukr.media/static/ba/aimg/4/0/9/409089_1.jpg'
+      },
+      {
+        id: 'demo-5',
+        title: 'Баскський чізкейк з кисломолочного сиру',
+        category: 'Десерт',
+        tags: ['чізкейк', 'випічка', 'кисломолочний сир', 'духовка'],
+        time: 0,
+        servings: 8,
+        ingredients: [
+          'Кисломолочний сир (9% і більше) — 1 кг',
+          'Цукор — 300 г',
+          'Яйця — 7 шт.',
+          'Вершки 33% — 200 мл',
+          'Ванільний цукор (або есенція) — 20 г',
+          'Сіль — 0.5 ч. л.',
+          'Борошно — 2 ст. л.'
+        ],
+        steps: [
+          'Усі інгредієнти мають бути кімнатної температури. Насипте сир у миску та добре збийте блендером до однорідної кремової консистенції.',
+          'Додайте цукор, ванільний цукор і сіль, ще раз усе збийте.',
+          'Поступово додавайте по одному яйцю, добре перемішуючи масу після кожного.',
+          'У два етапи влийте вершки, всипте борошно та ретельно перемішайте.',
+          'Вилийте масу у форму 26 см, застелену пергаментом у два шари, і випікайте 40–50 хвилин за температури 210 °C.',
+          'Дайте чізкейку охолонути: 30 хвилин у відчиненій духовці, 1 годину при кімнатній температурі та ніч у холодильнику.'
+        ],
+        notes: 'Форма 26 см. Випікання: 40–50 хв при 210 °C, повне охолодження — на ніч у холодильнику.',
+        source: 'https://cookpad.com/ua/recipes/17220002',
+        added: '2026-12-08',
+        image: 'https://yasensvit.ua/uploads/recipes/prev/68ccf9e611da6.webp'
+      },
+      {
+        id: 'demo-6',
+        title: 'Торт «Різдво» за 15 хвилин (без духовки)',
+        category: 'Десерт',
+        tags: ['торт', 'без духовки', 'сковорідка', 'шоколадний', '15 хвилин'],
+        time: 15,
+        servings: 6,
+        ingredients: [
+          'Яйця — 2 шт.',
+          'Цукор — 200 г',
+          'Олія — 100 мл',
+          'Молоко — 300 мл',
+          'Какао — 40 г',
+          'Борошно — 300 г',
+          'Розпушувач — 10 г',
+          'Сода — 0.5 ч. л.',
+          'Оцет — для гасіння соди',
+          'Сметанний, вершковий або заварний крем — за бажанням',
+          'Шоколад — для прикрашання'
+        ],
+        steps: [
+          'У глибоку миску розбийте яйця, додайте цукор, олію та молоко, добре перемішайте вінчиком.',
+          'Всипте какао, просіяне борошно та розпушувач, перемішайте вінчиком до однорідності без грудочок.',
+          'Наприкінці додайте соду, погашену оцтом, і ще раз перемішайте.',
+          'Розігрійте антипригарну сковорідку діаметром 21–22 см, вливайте тісто порціями та рівномірно розподіляйте по дну.',
+          'Випікайте коржі на маленькому вогні під закритою кришкою з одного боку до готовності. Знімайте обережно, бо вони м\'які та крихкі.',
+          'Готові коржі повністю охолодіть та щедро перемажте улюбленим кремом.',
+          'Змастіть верх і боки кремом, прикрасьте тертим шоколадом і поставте в холодильник для просочення.'
+        ],
+        notes: 'Діаметр сковорідки 21–22 см. Борошно можна спробувати замінити сумішшю 180 г вівсяного та 120 г рисового.',
+        source: 'https://gospodynka.com.ua/2026/12/05/tort-rizdvo-za-15-hvylyn-bez-duhovky-ta-bez-pechyva-gotuyu-jogo-vsyu-zymu/',
+        added: '2026-12-17',
+        image: 'https://gospodynka.com.ua/wp-content/uploads/2026/12/5-12.jpg'
       }
     ];
 
@@ -326,25 +488,32 @@
       search: '',
       activeCategory: 'Усі',
       favorites: new Set(),
-      deletedIds: new Set(),
       activeRecipe: null,
       currentServings: 2,
       checkedIngredients: new Set(),
       completedSteps: new Set(),
-      sheetId: DEFAULT_SHEET_ID,
-      sheetName: DEFAULT_SHEET_NAME
+      supabaseUrl: DEFAULT_SUPABASE_URL,
+      supabaseKey: DEFAULT_SUPABASE_KEY,
+      isLiveDb: false
     };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
 
     function loadStorage() {
       try {
         const favRaw = localStorage.getItem('recipe_favs');
         if (favRaw) state.favorites = new Set(JSON.parse(favRaw));
-        const delRaw = localStorage.getItem('recipe_deleted_ids');
-        if (delRaw) state.deletedIds = new Set(JSON.parse(delRaw));
-        const savedId = localStorage.getItem('recipe_sheet_id');
-        const savedName = localStorage.getItem('recipe_sheet_name');
-        if (savedId) state.sheetId = savedId;
-        if (savedName) state.sheetName = savedName;
+        const url = localStorage.getItem('supabase_url');
+        const key = localStorage.getItem('supabase_key');
+        if (url) state.supabaseUrl = url;
+        if (key) state.supabaseKey = key;
       } catch (e) {}
     }
 
@@ -354,16 +523,10 @@
       } catch (e) {}
     }
 
-    function saveDeletedIds() {
+    function saveSupabaseConfig(url, key) {
       try {
-        localStorage.setItem('recipe_deleted_ids', JSON.stringify([...state.deletedIds]));
-      } catch (e) {}
-    }
-
-    function saveSheetConfig(id, name) {
-      try {
-        localStorage.setItem('recipe_sheet_id', id);
-        localStorage.setItem('recipe_sheet_name', name);
+        localStorage.setItem('supabase_url', url);
+        localStorage.setItem('supabase_key', key);
       } catch (e) {}
     }
 
@@ -377,6 +540,71 @@
       } catch (e) {}
     }
 
+    function hasSupabaseConfig() {
+      return /^https:\/\/.+/i.test(state.supabaseUrl.trim()) && state.supabaseKey.trim().length > 10;
+    }
+
+    function getApiHeaders() {
+      const key = state.supabaseKey.trim();
+      return {
+        'apikey': key,
+        'Authorization': `Bearer ${key}`,
+        'Content-Type': 'application/json'
+      };
+    }
+
+    function mapRow(row) {
+      return {
+        id: String(row.id),
+        title: row.title || '',
+        category: row.category || 'Інше',
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        time: row.time_minutes ? parseInt(row.time_minutes, 10) : 0,
+        servings: row.servings ? parseInt(row.servings, 10) : 2,
+        ingredients: Array.isArray(row.ingredients) ? row.ingredients : [],
+        steps: Array.isArray(row.steps) ? row.steps : [],
+        notes: row.notes || '',
+        source: row.source_url || '',
+        image: row.image_url || '',
+        added: row.created_at || ''
+      };
+    }
+
+    async function fetchRecipes() {
+      const statusEl = document.getElementById('statusText');
+      const refreshIcon = document.getElementById('refreshIcon');
+      refreshIcon.classList.add('animate-spin');
+
+      if (!hasSupabaseConfig()) {
+        state.isLiveDb = false;
+        if (state.recipes.length === 0) state.recipes = [...FALLBACK_RECIPES];
+        statusEl.textContent = 'Демо-режим — підключіть Supabase у ⚙️';
+        refreshIcon.classList.remove('animate-spin');
+        renderAll();
+        return;
+      }
+
+      statusEl.textContent = 'Синхронізація з Supabase...';
+      try {
+        const base = state.supabaseUrl.trim().replace(/\/+$/, '');
+        const res = await fetch(`${base}/rest/v1/recipes?select=*&order=id.desc`, {
+          headers: getApiHeaders()
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const rows = await res.json();
+        state.isLiveDb = true;
+        state.recipes = rows.map(mapRow);
+        statusEl.textContent = `Supabase підключено (${state.recipes.length})`;
+      } catch (err) {
+        state.isLiveDb = false;
+        if (state.recipes.length === 0) state.recipes = [...FALLBACK_RECIPES];
+        statusEl.textContent = 'Помилка Supabase — перевірте URL/ключ у ⚙️';
+      } finally {
+        refreshIcon.classList.remove('animate-spin');
+        renderAll();
+      }
+    }
+
     function splitLines(text) {
       return String(text || '')
         .split(/\r?\n/)
@@ -384,80 +612,130 @@
         .filter(Boolean);
     }
 
-    function cleanStepPrefix(step) {
-      return step.replace(/^\d+[\.\)]\s*/, '');
-    }
+    async function handleAddRecipe(e) {
+      e.preventDefault();
+      const title = document.getElementById('newTitle').value.trim();
+      const category = document.getElementById('newCategory').value;
+      const timeRaw = document.getElementById('newTime').value.trim();
+      const servingsRaw = document.getElementById('newServings').value.trim();
+      const tagsRaw = document.getElementById('newTags').value.trim();
+      const ingredients = splitLines(document.getElementById('newIngredients').value);
+      const steps = splitLines(document.getElementById('newSteps').value).map(s => s.replace(/^\d+[\.\)]\s*/, ''));
+      const image = document.getElementById('newImage').value.trim();
+      const source = document.getElementById('newSource').value.trim();
+      const notes = document.getElementById('newNotes').value.trim();
 
-    function parseGvizResponse(rawText) {
-      const match = rawText.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?\s*$/);
-      if (!match) throw new Error('Невірний формат відповіді');
-      const json = JSON.parse(match[1]);
-      const rows = (json.table && json.table.rows) || [];
-      const parsed = [];
+      if (!title || ingredients.length === 0 || steps.length === 0) {
+        showToast('Заповніть назву, інгредієнти та кроки');
+        return;
+      }
 
-      rows.forEach((row, idx) => {
-        const c = row.c || [];
-        const val = (i) => (c[i] && c[i].v != null ? String(c[i].v).trim() : '');
-        const title = val(1);
-        if (!title || title === 'Назва') return;
+      const tags = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
+      const payload = {
+        title,
+        category,
+        tags,
+        time_minutes: timeRaw ? parseInt(timeRaw, 10) : null,
+        servings: servingsRaw ? parseInt(servingsRaw, 10) : null,
+        ingredients,
+        steps,
+        notes: notes || null,
+        source_url: source || null,
+        image_url: image || null
+      };
 
-        const rawTags = val(3);
-        const tags = rawTags ? rawTags.split(',').map(t => t.trim()).filter(Boolean) : [];
-
-        parsed.push({
-          id: val(0) || String(idx + 1),
-          title,
-          category: val(2) || 'Інше',
-          tags,
-          time: parseInt(val(4), 10) || 0,
-          servings: parseInt(val(5), 10) || 2,
-          ingredients: splitLines(val(6)),
-          steps: splitLines(val(7)).map(cleanStepPrefix),
-          notes: val(8),
-          source: val(9),
-          added: val(10),
-          image: val(11)
-        });
-      });
-
-      return parsed;
-    }
-
-    async function fetchRecipes() {
-      const statusEl = document.getElementById('statusText');
-      const refreshIcon = document.getElementById('refreshIcon');
-      statusEl.textContent = 'Синхронізація з Google Таблицею...';
-      refreshIcon.classList.add('animate-spin');
+      const submitBtn = document.getElementById('submitAddBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Збереження...';
 
       try {
-        const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.sheetId)}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(state.sheetName)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const text = await res.text();
-        const loaded = parseGvizResponse(text);
-        if (loaded.length > 0) {
-          state.recipes = loaded;
-          statusEl.textContent = `Синхронізовано з Google Таблицею (${loaded.length})`;
+        if (state.isLiveDb && hasSupabaseConfig()) {
+          const base = state.supabaseUrl.trim().replace(/\/+$/, '');
+          const res = await fetch(`${base}/rest/v1/recipes`, {
+            method: 'POST',
+            headers: {
+              ...getApiHeaders(),
+              'Prefer': 'return=representation'
+            },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const created = await res.json();
+          if (created && created[0]) {
+            state.recipes.unshift(mapRow(created[0]));
+          } else {
+            await fetchRecipes();
+          }
+          document.getElementById('statusText').textContent = `Supabase підключено (${state.recipes.length})`;
+          showToast('Рецепт збережено в Supabase');
         } else {
-          state.recipes = FALLBACK_RECIPES;
-          statusEl.textContent = 'Таблиця порожня — показано демо-рецепти';
+          state.recipes.unshift({
+            id: 'local-' + Date.now(),
+            title,
+            category,
+            tags,
+            time: payload.time_minutes || 0,
+            servings: payload.servings || 2,
+            ingredients,
+            steps,
+            notes,
+            source,
+            image,
+            added: new Date().toISOString().slice(0, 10)
+          });
+          showToast('Додано локально (підключіть Supabase у ⚙️)');
         }
-      } catch (err) {
-        state.recipes = FALLBACK_RECIPES;
-        statusEl.textContent = 'Демо-режим (перевірте доступ до таблиці)';
-      } finally {
-        refreshIcon.classList.remove('animate-spin');
+
+        document.getElementById('addRecipeForm').reset();
+        document.getElementById('addModal').classList.add('hidden');
+        document.body.style.overflow = '';
         renderAll();
+      } catch (err) {
+        showToast('Не вдалося зберегти рецепт');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Зберегти рецепт';
       }
     }
 
-    function getVisibleRecipes() {
-      return state.recipes.filter(r => !state.deletedIds.has(r.id));
+    async function handleDeleteConfirmed() {
+      if (!state.activeRecipe) return;
+      const targetId = state.activeRecipe.id;
+      const confirmBtn = document.getElementById('confirmDeleteBtn');
+      confirmBtn.disabled = true;
+      confirmBtn.textContent = 'Видалення...';
+
+      try {
+        if (state.isLiveDb && hasSupabaseConfig() && !targetId.startsWith('demo-') && !targetId.startsWith('local-')) {
+          const base = state.supabaseUrl.trim().replace(/\/+$/, '');
+          const res = await fetch(`${base}/rest/v1/recipes?id=eq.${encodeURIComponent(targetId)}`, {
+            method: 'DELETE',
+            headers: getApiHeaders()
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+        }
+
+        state.recipes = state.recipes.filter(r => r.id !== targetId);
+        state.favorites.delete(targetId);
+        saveFavorites();
+        if (state.isLiveDb) {
+          document.getElementById('statusText').textContent = `Supabase підключено (${state.recipes.length})`;
+        }
+        document.getElementById('deleteConfirmModal').classList.add('hidden');
+        closeModal();
+        renderAll();
+        showToast('Рецепт видалено');
+      } catch (err) {
+        showToast('Помилка видалення з Supabase');
+      } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Видалити';
+      }
     }
 
     function getFilteredRecipes() {
       const q = state.search.trim().toLowerCase();
-      return getVisibleRecipes().filter(r => {
+      return state.recipes.filter(r => {
         if (state.activeCategory === 'Обране' && !state.favorites.has(r.id)) return false;
         if (state.activeCategory !== 'Усі' && state.activeCategory !== 'Обране' && r.category !== state.activeCategory) {
           return false;
@@ -475,7 +753,7 @@
 
     function renderCategories() {
       const bar = document.getElementById('categoryBar');
-      const cats = ['Усі', 'Обране', ...new Set(getVisibleRecipes().map(r => r.category).filter(Boolean))];
+      const cats = ['Усі', 'Обране', ...new Set(state.recipes.map(r => r.category).filter(Boolean))];
       bar.innerHTML = '';
 
       cats.forEach(cat => {
@@ -554,7 +832,7 @@
             </div>
             <div class="flex items-center justify-between text-xs pt-2 border-t" style="border-color: var(--border); color: var(--muted);">
               <span>⏱ ${recipe.time ? recipe.time + ' хв' : '—'}</span>
-              <span>🍽 ${recipe.servings} порц.</span>
+              <span>🍽 ${recipe.servings || '—'} порц.</span>
               <span>📝 ${recipe.ingredients.length} інгр.</span>
             </div>
           </div>
@@ -578,11 +856,8 @@
     }
 
     function toggleFavorite(id) {
-      if (state.favorites.has(id)) {
-        state.favorites.delete(id);
-      } else {
-        state.favorites.add(id);
-      }
+      if (state.favorites.has(id)) state.favorites.delete(id);
+      else state.favorites.add(id);
       saveFavorites();
       renderGrid();
       if (state.activeRecipe && state.activeRecipe.id === id) {
@@ -735,6 +1010,22 @@
       if (state.activeRecipe) toggleFavorite(state.activeRecipe.id);
     });
 
+    document.getElementById('modalDeleteBtn').addEventListener('click', () => {
+      if (!state.activeRecipe) return;
+      document.getElementById('deleteTargetName').textContent = state.activeRecipe.title;
+      const desc = document.getElementById('deleteDesc');
+      desc.innerHTML = state.isLiveDb
+        ? `Рецепт «<span class="font-semibold">${escapeHtml(state.activeRecipe.title)}</span>» буде видалено з бази Supabase для всіх учасників групи.`
+        : `Рецепт «<span class="font-semibold">${escapeHtml(state.activeRecipe.title)}</span>» буде видалено з поточного списку (демо-режим).`;
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    });
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+      document.getElementById('deleteConfirmModal').classList.add('hidden');
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', handleDeleteConfirmed);
+
     document.getElementById('decServingsBtn').addEventListener('click', () => {
       if (state.currentServings > 1) {
         state.currentServings -= 1;
@@ -749,46 +1040,28 @@
       }
     });
 
-    document.getElementById('modalDeleteBtn').addEventListener('click', () => {
-      if (!state.activeRecipe) return;
-      document.getElementById('deleteTargetName').textContent = state.activeRecipe.title;
-      document.getElementById('deleteConfirmModal').classList.remove('hidden');
+    document.getElementById('addRecipeBtn').addEventListener('click', () => {
+      document.getElementById('addModal').classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
     });
 
-    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
-      document.getElementById('deleteConfirmModal').classList.add('hidden');
+    document.getElementById('closeAddBtn').addEventListener('click', () => {
+      document.getElementById('addModal').classList.add('hidden');
+      document.body.style.overflow = '';
     });
 
-    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
-      if (!state.activeRecipe) return;
-      const targetId = state.activeRecipe.id;
-      state.deletedIds.add(targetId);
-      state.favorites.delete(targetId);
-      saveDeletedIds();
-      saveFavorites();
-      document.getElementById('deleteConfirmModal').classList.add('hidden');
-      closeModal();
-      renderAll();
+    document.getElementById('addModal').addEventListener('click', (e) => {
+      if (e.target.id === 'addModal') {
+        document.getElementById('addModal').classList.add('hidden');
+        document.body.style.overflow = '';
+      }
     });
 
-    document.getElementById('restoreDeletedBtn').addEventListener('click', () => {
-      state.deletedIds.clear();
-      saveDeletedIds();
-      document.getElementById('settingsModal').classList.add('hidden');
-      renderAll();
-    });
+    document.getElementById('addRecipeForm').addEventListener('submit', handleAddRecipe);
 
     document.getElementById('settingsBtn').addEventListener('click', () => {
-      document.getElementById('sheetIdInput').value = state.sheetId;
-      document.getElementById('sheetNameInput').value = state.sheetName;
-      const restoreWrap = document.getElementById('restoreWrap');
-      const restoreBtn = document.getElementById('restoreDeletedBtn');
-      if (state.deletedIds.size > 0) {
-        restoreBtn.textContent = `Відновити приховані рецепти (${state.deletedIds.size})`;
-        restoreWrap.classList.remove('hidden');
-      } else {
-        restoreWrap.classList.add('hidden');
-      }
+      document.getElementById('supabaseUrlInput').value = state.supabaseUrl;
+      document.getElementById('supabaseKeyInput').value = state.supabaseKey;
       document.getElementById('settingsModal').classList.remove('hidden');
     });
 
@@ -797,15 +1070,13 @@
     });
 
     document.getElementById('saveSettingsBtn').addEventListener('click', () => {
-      const id = document.getElementById('sheetIdInput').value.trim();
-      const name = document.getElementById('sheetNameInput').value.trim() || 'Рецепти';
-      if (id) {
-        state.sheetId = id;
-        state.sheetName = name;
-        saveSheetConfig(id, name);
-        document.getElementById('settingsModal').classList.add('hidden');
-        fetchRecipes();
-      }
+      const url = document.getElementById('supabaseUrlInput').value.trim();
+      const key = document.getElementById('supabaseKeyInput').value.trim();
+      state.supabaseUrl = url;
+      state.supabaseKey = key;
+      saveSupabaseConfig(url, key);
+      document.getElementById('settingsModal').classList.add('hidden');
+      fetchRecipes();
     });
 
     // Init
